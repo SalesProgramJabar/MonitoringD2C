@@ -1,0 +1,138 @@
+<meta name='dash-one-writer'>
+<meta name='dash-form' content='dashboard'>
+<link rel='stylesheet' href='style.css'>
+<div class='kx'>
+  <figure class='kx-banner' id='banner'><img src='/_blob/71a8cc92a3813b24e110a0101c0219ce' alt='Dashboard D2C Regional Jawa Barat: Performance, Program, KPI, Business Review' width='1800' height='600'></figure>
+  <header class='kx-hero' id='hero'>
+    <div class='kx-hero-top'>
+      <div>
+        <div class='kx-eyebrow'>Glorious Jabar · Win With Heart · KPI D2C 2026</div>
+        <h1 class='kx-title'>Monitoring D2C Performance Regional Jabar</h1>
+        <div class='kx-meta'>Data per <b data-draw='upd' data-source='nov' data-field='update' data-row='0'>—</b> · Cakupan <b data-draw='scope-name'>—</b></div>
+      </div>
+      <div class='kx-status' data-draw='status-badge'></div>
+    </div>
+    <p class='kx-lead' data-read lang='id' data-draw='lead'>—</p>
+  </header>
+
+  <div class='kx-bar' id='filters'>
+    <label class='kx-f'><span>Branch</span><select class='dash-select' data-draw='f-branch' aria-label='Branch'></select></label>
+    <label class='kx-f'><span>Cluster</span><select class='dash-select' data-draw='f-cluster' aria-label='Cluster'></select></label>
+    <label class='kx-f'><span>Layanan</span><select class='dash-select' data-draw='f-service' aria-label='Layanan'></select></label>
+    <button type='button' class='kx-reset' id='reset'>Reset filter</button>
+  </div>
+
+  <nav class='kx-tabs' id='tabs' role='tablist'>
+    <button type='button' role='tab' data-tab='t-overview' class='on'>Ringkasan</button>
+    <button type='button' role='tab' data-tab='t-matrix'>KPI D2C</button>
+    <button type='button' role='tab' data-tab='t-rank'>Top &amp; Bottom Cluster</button>
+    <button type='button' role='tab' data-tab='t-d2c'>Top 3 &amp; Bottom 3 D2C</button>
+    <button type='button' role='tab' data-tab='t-trend'>Tren</button>
+    <button type='button' role='tab' data-tab='t-notes'>Achievement D2C</button>
+  </nav>
+
+  <section id='t-overview' class='kx-tab'>
+    <div class='sx-fit' id='summary' data-draw='summary' data-source='kpi_nov d2c_kpi mom_all'></div>
+    <div class='kx-grid2'>
+      <div class='kx-panel' id='svc-panel'>
+        <div class='kx-ph'><h2>Performa per layanan</h2><span class='kx-legend'><i class='kx-dot ok'></i>≥100% <i class='kx-dot warn'></i>70–99% <i class='kx-dot bad'></i>&lt;70%</span></div>
+        <div class='kx-svc' data-draw='svc-bullets' data-source='kpi_nov'></div>
+        <p class='kx-note'>Garis tegak = target 100%. Poin = kontribusi ke Total Score sesuai bobot.</p>
+      </div>
+      <div class='kx-panel' id='overview-rank'>
+        <div class='kx-ph'><h2>Posisi cluster</h2><span class='kx-sub2' data-draw='svc-name'>—</span></div>
+        <div class='kx-hbars' data-draw='cluster-bars' data-source='kpi_nov'></div>
+      </div>
+    </div>
+  </section>
+
+  <section id='t-matrix' class='kx-tab' hidden>
+    <div class='kx-panel' id='kpi-month-panel' data-draw='kpi-month' data-source='kpi_month'></div>
+    <div class='kx-panel'>
+      <div class='kx-ph'><h2>KPI D2C: Jabar, Branch, Cluster</h2></div>
+      <p class='kx-note'>Klik baris untuk memfilter seluruh dashboard. New Sales = SO ÷ Target SO. Ecosystem = capaian 4 segmen, tiap segmen dibatasi 100%.</p>
+      <div class='kx-tw'>
+        <table class='kx-table kx-matrix' data-source='kpi_nov' data-row-key='key'>
+          <thead><tr><th data-field='name'>Wilayah</th><th data-field='so_vs_target'>New Sales</th><th data-field='eco_pct'>Ecosystem</th><th data-field='recharge_pct'>Recharge</th><th data-field='renewal_pct'>Renewal</th><th data-field='postpaid_pct'>Postpaid</th><th data-field='orbit_pct'>Orbit</th><th data-field='total_score'>Total Score</th><th data-field='rank_score'>Rank</th></tr></thead>
+          <tbody data-draw='matrix'></tbody>
+        </table>
+      </div>
+    </div>
+    <div class='kx-panel'>
+      <div class='kx-ph'><h2>Realisasi vs target per wilayah</h2></div>
+      <div class='kx-tw'>
+        <table class='kx-table' data-source='kpi_nov' data-row-key='key'>
+          <thead><tr><th data-field='name'>Wilayah</th><th data-field='d2c'>D2C</th><th data-field='target_so'>Target SO</th><th data-field='so'>SO</th><th data-field='gap_so'>Gap SO</th><th data-field='so_byu'>By.U</th><th data-field='so_simpati'>Simpati</th><th data-field='recharge'>Recharge (Rp)</th><th data-field='renewal'>Renewal</th><th data-field='postpaid'>Postpaid</th><th data-field='orbit'>Orbit</th></tr></thead>
+          <tbody data-draw='volume'></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id='t-rank' class='kx-tab' hidden>
+    <div class='kx-panel' id='tb-panel' data-draw='tb-page' data-source='kpi_nov'></div>
+  </section>
+
+  <section id='t-d2c' class='kx-tab' hidden>
+    <div class='kx-panel' id='d2c-panel' data-draw='d2c-tiles' data-source='d2c_kpi'></div>
+    <div class='kx-panel'>
+      <div class='kx-ph'><h2>Top 3 &amp; Bottom 3 D2C per cluster</h2><span class='kx-sub2' data-draw='svc-name'>—</span></div>
+      <div class='dc-grid' data-draw='d2c-cards' data-source='d2c_kpi'></div>
+      <p class='kx-note'>New Sales D2C diurutkan menurut SO terhadap benchmark 400 unit per D2C (dasar score resmi). D2C tanpa status aktif tidak diikutkan.</p>
+    </div>
+  </section>
+
+  <section id='t-trend' class='kx-tab' hidden>
+    <div class='kx-panel'>
+      <div class='kx-ph'><h2>SO vs Target SO per bulan</h2><span class='kx-legend'><i class='kx-sw st-n'></i>SO <i class='kx-sw st-g'></i>Capai target <i class='kx-sw st-o'></i>Nov berjalan <i class='kx-sw st-l'></i>Target <i class='kx-sw st-gp'></i>Gap</span></div>
+      <div class='kx-chart' data-draw='trend-so2' data-source='trend_all'></div>
+    </div>
+    <div class='kx-panel' id='so-cluster-panel'>
+      <div class='kx-ph'><h2>Pencapaian SO per cluster: Target vs Actual</h2><span class='kx-legend'><i class='kx-sw bar2'></i>SO <i class='kx-sw tick'></i>Target</span></div>
+      <div data-draw='so-cluster' data-source='trend_all'></div>
+      <p class='kx-note'>Diurutkan menurut Ach November. Bar = SO, garis merah = Target SO, skala sama untuk semua cluster. Gap = SO − Target. Kumulatif = jumlah SO dan Target SO Januari–November. Ikut filter Branch dan Cluster.</p>
+    </div>
+    <div class='kx-panel'>
+      <div class='kx-ph'><h2>Total Score per bulan</h2><span class='kx-legend'><i class='kx-sw sc-g'></i>≥100% <i class='kx-sw sc-w'></i>70–99% <i class='kx-sw sc-r'></i>&lt;70% · Δ = perubahan poin vs bulan sebelumnya</span></div>
+      <div class='kx-chart kx-chart-sm' data-draw='trend-score2' data-source='trend_all'></div>
+    </div>
+    <div class='kx-panel'>
+      <div class='kx-ph'><h2>Peta score cluster Januari–November</h2></div>
+      <div class='kx-tw'>
+        <table class='kx-table kx-heat' data-source='trend_all'>
+          <thead><tr><th>Cluster</th><th>Jan</th><th>Feb</th><th>Mar</th><th>Apr</th><th>Mei</th><th>Jun</th><th>Jul</th><th>Agu</th><th>Sep</th><th>Okt</th><th>Nov</th><th>Median</th></tr></thead>
+          <tbody data-draw='heat'></tbody>
+        </table>
+      </div>
+      <div class='kx-note hm-note'>
+        <p><b>Angka score:</b> Total Score cluster per bulan (dalam %), diambil apa adanya dari sheet KPI D2C. Januari–Oktober dari file riwayat bulanan, November dari sheet berjalan (Ach Jabar). Rumusnya: 50% New Sales + 20% Recharge + 20% Renewal + 5% Postpaid + 5% Orbit. Score New Sales = SO ÷ (jumlah D2C × 400) tanpa batas atas, sehingga score bisa jauh di atas 100% (misalnya Juni). Angka di sel dibulatkan tanpa desimal.</p>
+        <p><b>Median:</b> nilai tengah dari 11 score bulanan cluster itu (Jan–Nov), setelah diurutkan dari kecil ke besar, yaitu angka ke-6. Contoh New Kota Bandung: 42, 49, 52, 64, 100, <b>137</b>, 138, 171, 220, 291, 381 → median 137,2 (desimal dari angka aslinya). Median dipakai sebagai pengganti rata-rata supaya satu bulan ekstrem (seperti Juni 381) tidak menarik angka terlalu tinggi. Tabel diurutkan dari median tertinggi.</p>
+        <p><b>Warna:</b> hijau ≥100%, kuning 70–99%, merah &lt;70%. Makin jauh dari 70%, makin pekat warnanya.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id='t-notes' class='kx-tab' hidden>
+    <div class='kx-panel' id='d2c-ach-panel' data-draw='d2c-ach-month' data-source='d2c_month'></div>
+    <details class='kx-panel kx-notes'>
+      <summary>Definisi dan validasi data</summary>
+      <h2>Definisi</h2>
+      <ul>
+        <li>Total Score = 50% New Sales + 20% Recharge + 20% Renewal + 5% Postpaid + 5% Orbit, sesuai sheet sumber.</li>
+        <li>New Sales (cluster/branch/Jabar) = SO perdana ÷ Target SO. Score resmi memakai SO ÷ (jumlah D2C × 400) tanpa batas atas, jadi bisa berbeda.</li>
+        <li>Ecosystem = jumlah realisasi School, Gov, IP, Com (masing-masing dibatasi sampai targetnya) ÷ total target 4 segmen. Kelebihan di School tidak menutupi kekurangan segmen lain.</li>
+        <li>Renewal (layanan) = rata-rata Recharge (dibatasi 120%) dan Renewal, dipakai untuk ranking Top &amp; Bottom. Keduanya juga ditampilkan terpisah.</li>
+        <li>Status: hijau ≥100%, kuning 70–99%, merah &lt;70%.</li>
+      </ul>
+      <h2>Validasi data</h2>
+      <ul>
+        <li>Rollup cluster → branch → Jabar cocok di 11 bulan. Rumus Total Score cocok di 140 dari 143 baris.</li>
+        <li>Data 86 D2C November cocok dengan total cluster untuk seluruh realisasi. Score tiap D2C terhitung ulang tanpa selisih. Target per D2C adalah pembagian target cluster, jadi totalnya bisa beda beberapa unit karena pembulatan.</li>
+        <li>Temuan di sheet: cap Recharge branch tidak diterapkan di Mei, target Maret dan April identik, target Januari kemungkinan tertukar, % By.U Sumedang Majalengka Jan–Mar tidak sesuai rumus.</li>
+        <li>Tidak ada data revenue, budget, biaya, atau HPP di sumber ini, jadi modul keuangan tidak ditampilkan. Recharge adalah nilai isi ulang, bukan revenue.</li>
+        <li>Data hanya mencakup satu region (Jabar). Januari–Oktober berasal dari file riwayat yang sudah dicek, November dibaca langsung dari Google Sheets.</li>
+      </ul>
+    </details>
+  </section>
+</div>
+<script src='app.js'></script>
