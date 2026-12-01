@@ -1,13 +1,28 @@
-# KPI Dashboard D2C Jabar 2026 — source code
+# KPI Dashboard D2C Jabar 2026 — GitHub Pages
 
-File di folder ini adalah source code dashboard "Monitoring D2C Performance Regional Jabar" seperti yang berjalan di Claude.
+## File repository
+- `index.html` — struktur dashboard, viewport mobile, banner.
+- `style.css` — tema mandiri dan tampilan responsif.
+- `app.js` — perhitungan KPI, tabel, grafik, dan interaksi asli.
+- `runtime.js` — pengganti runtime Claude: loader Google Sheets, dependency calculation, filter state, dan renderer.
+- `boot.js` — menjalankan pemuatan data setelah seluruh skrip terpasang.
+- `datasets.json` — ID/range Google Sheets.
+- `history_jan_oct.csv` — data riwayat Januari–Oktober.
+- Folder `Assets` yang sudah ada di repository — pertahankan file banner yang sebelumnya berhasil diunggah.
 
-| File | Isi |
-|---|---|
-| index.html | Struktur halaman: banner, header, filter (Branch, Cluster, Layanan), 6 tab |
-| style.css | Seluruh tampilan (warna, tabel, kartu, grafik) |
-| app.js | Pembaca data (loader), perhitungan KPI (calc), dan semua grafik/tabel (draw) |
-| datasets.json | Daftar sumber data: ID Google Sheets dan range tiap dataset |
-| history_jan_oct.csv | Rekap Jabar/branch/cluster Jan–Okt 2026 yang dipakai grafik tren |
+## Penting: akses sumber data
+Dashboard mengambil data dari Google Sheets memakai endpoint Google Visualization (GViz). Agar dapat dibaca oleh GitHub Pages, setiap spreadsheet yang tercantum dalam `datasets.json` harus memiliki akses **Anyone with the link — Viewer** (atau dipublikasikan ke web). Jangan berikan akses Editor.
 
-Catatan: kode ini memakai runtime dashboard Claude (objek `dash`: `dash.loader`, `dash.calc`, `dash.draw`, `dash.data`, `dash.params`, `dash.setParams`) dan token warna/font dari runtime itu (`--color-*`, `--cds-*`). Untuk dijalankan di luar Claude (mis. GitHub Pages) perlu pengganti runtime `dash` dan file data snapshot.
+Jika spreadsheet tidak publik, dashboard akan menampilkan pesan bahwa data gagal dimuat. Atur akses pada masing-masing spreadsheet, lalu refresh dashboard.
+
+## Cara memasang di GitHub
+1. Unduh dan ekstrak ZIP ini.
+2. Buka repository `SalesProgramJabar/MonitoringD2C`.
+3. Unggah/ganti file `index.html`, `style.css`, `app.js`, `datasets.json`, `history_jan_oct.csv`, `README.md`.
+4. Unggah file baru `runtime.js` dan `boot.js`.
+5. Jangan hapus folder `Assets` yang sudah ada di repository; pastikan file `Dasbor Promosi Regional Jawa Barat.png` tetap di dalamnya.
+6. Commit ke branch `main`.
+7. Tunggu GitHub Pages selesai deploy, lalu buka URL dan lakukan hard refresh.
+
+## Catatan
+Source ini mempertahankan perhitungan dan komponen dashboard dari `app.js` asli. Runtime mandiri ini menggantikan API `dash` yang sebelumnya disediakan oleh Claude. D3.js dimuat dari CDN jsDelivr, sehingga browser memerlukan koneksi internet.
