@@ -206,7 +206,29 @@ window.addEventListener('beforeprint', () => { if (kxPrintState) return; kxPrint
 window.addEventListener('afterprint', () => { if (!kxPrintState) return; kxPrintState.forEach(([s, h]) => { s.hidden = h; }); kxPrintState = null; });
 
 // ---------- Header ----------
-dash.draw('upd', (el) => { const d = dash.data('nov'); el.textContent = d.status === 'ok' && d.data.length ? d.data[0].update : '—'; });
+const kxFormatUpdateDate = (value) => {
+  if (value == null || String(value).trim() === '') return '—';
+  const raw = String(value).trim();
+  // Google Sheets / Excel date serial: 46356 = 30 November 2026.
+  if (/^\d+(?:\.\d+)?$/.test(raw)) {
+    const serial = Number(raw);
+    if (Number.isFinite(serial) && serial > 0 && serial < 100000) {
+      const date = new Date(Date.UTC(1899, 11, 30) + Math.round(serial * 86400000));
+      return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(date);
+    }
+  }
+  // Keep already formatted text dates; normalize ISO dates to Indonesian format.
+  const iso = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (iso) {
+    const date = new Date(Date.UTC(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3])));
+    return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(date);
+  }
+  return raw;
+};
+dash.draw('upd', (el) => {
+  const d = dash.data('nov');
+  el.textContent = d.status === 'ok' && d.data.length ? kxFormatUpdateDate(d.data[0].update) : '—';
+});
 dash.draw('scope-name', (el) => { el.textContent = KX.scopeName(); });
 dash.draw('svc-name', (el) => { el.textContent = 'Layanan: ' + KX.svc().label; });
 
