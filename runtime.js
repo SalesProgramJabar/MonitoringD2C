@@ -39,7 +39,7 @@
     const res = await fetch(url);
     if(!res.ok) throw Error('Google Sheets tidak dapat diakses (HTTP '+res.status+'). Pastikan spreadsheet dapat dilihat oleh publik.');
     const raw=await res.text();
-    const m=raw.match(/google\\.visualization\\.Query\\.setResponse\\((.*)\\);?\\s*$/s);
+    const m=raw.match(/google\.visualization\.Query\.setResponse\((.*)\);?\s*$/s);
     if(!m) throw Error('Respons Google Sheets tidak valid atau akses publik belum diaktifkan.');
     const obj=JSON.parse(m[1]);
     if(obj.status==='error') throw Error((obj.errors||[]).map(e=>e.detailed_message||e.message).join('; ')||'Google Sheets query error');
@@ -49,7 +49,10 @@
     const spec=loaders.get(name); if(!spec) return;
     try {
       let answer;
-      if(conf?.file){
+      if(conf?.json){
+        const res=await fetch(conf.json); if(!res.ok) throw Error('File '+conf.json+' tidak ditemukan');
+        answer={values:await res.json()};
+      } else if(conf?.file){
         const res=await fetch(conf.file); if(!res.ok) throw Error('File '+conf.file+' tidak ditemukan');
         answer={values:parseCSV(await res.text())};
       } else if(conf?.spreadsheetId) answer={values:await sheetValues(conf)};
@@ -66,11 +69,11 @@
     if(loaders.has(name)){
       const cfg=await cfgPromise;
       let conf=cfg[name];
-      if(!conf && /^d2c_m\\d{2}$/.test(name)){
+      if(!conf && /^d2c_m\d{2}$/.test(name)){
         const m=name.slice(-2); const ids=['1iyet1OUTmF5LwFSp70JyFo5jNd9hQs-aJtgrzrV0qfc','1AfdMu7r1Ga7cHnK2uHyeNcUMsadSNYMmuj8VzFUNZTw','1w0bHbbe5EuszHdJgdW3j0lk2aKhobRitOLTXR0CIyV8','1lLMAijbmBWFia3mXmaHyHIRhZ-6Uj5TqPcScyLd5DoY','1wwmCTSGpnlHnoWdNBPTPZBZjT5hgDxOEyk8k0OeoPwk','16AFaINSDASBGBlNlxugGO2Ixei4xfkKpxyHtg5lXikE','1ajQ8jGJnPnfLTGin1hqb0jFQu8bGGvtyMC0VFQypqlM','1Z1qBzZqvBhKH4HfcfyWgSgMkYQeZFyWeNVOwvrtYHrg','1oZMZqAO8nqLWyyJPgPoOQbqqA96AFpVdwYPTEnlciSU','1TUxm_2vEizvCKgh0UlG1bQyWHMN_nh9GOdBeNBvDtPA'];
         conf={spreadsheetId:ids[Number(m)-1],range:"'Ach D2C'!K3:CF130"};
       }
-      if(!conf && /^nm_m\\d{2}$/.test(name)){
+      if(!conf && /^nm_m\d{2}$/.test(name)){
         const m=name.slice(-2); const ids=['1iyet1OUTmF5LwFSp70JyFo5jNd9hQs-aJtgrzrV0qfc','1AfdMu7r1Ga7cHnK2uHyeNcUMsadSNYMmuj8VzFUNZTw','1w0bHbbe5EuszHdJgdW3j0lk2aKhobRitOLTXR0CIyV8','1lLMAijbmBWFia3mXmaHyHIRhZ-6Uj5TqPcScyLd5DoY','1wwmCTSGpnlHnoWdNBPTPZBZjT5hgDxOEyk8k0OeoPwk','16AFaINSDASBGBlNlxugGO2Ixei4xfkKpxyHtg5lXikE','1ajQ8jGJnPnfLTGin1hqb0jFQu8bGGvtyMC0VFQypqlM','1Z1qBzZqvBhKH4HfcfyWgSgMkYQeZFyWeNVOwvrtYHrg','1oZMZqAO8nqLWyyJPgPoOQbqqA96AFpVdwYPTEnlciSU','1TUxm_2vEizvCKgh0UlG1bQyWHMN_nh9GOdBeNBvDtPA'];
         conf={spreadsheetId:ids[Number(m)-1],range:"'Ach D2C'!A5:A130"};
       }
@@ -102,10 +105,10 @@
     const names=[...loaders.keys()];
     for(let start=0; start<names.length; start+=4) await Promise.all(names.slice(start,start+4).map(async name=>{
       let conf=cfg[name];
-      if(!conf && /^d2c_m\\d{2}$/.test(name)) {
+      if(!conf && /^d2c_m\d{2}$/.test(name)) {
         const ids=['1iyet1OUTmF5LwFSp70JyFo5jNd9hQs-aJtgrzrV0qfc','1AfdMu7r1Ga7cHnK2uHyeNcUMsadSNYMmuj8VzFUNZTw','1w0bHbbe5EuszHdJgdW3j0lk2aKhobRitOLTXR0CIyV8','1lLMAijbmBWFia3mXmaHyHIRhZ-6Uj5TqPcScyLd5DoY','1wwmCTSGpnlHnoWdNBPTPZBZjT5hgDxOEyk8k0OeoPwk','16AFaINSDASBGBlNlxugGO2Ixei4xfkKpxyHtg5lXikE','1ajQ8jGJnPnfLTGin1hqb0jFQu8bGGvtyMC0VFQypqlM','1Z1qBzZqvBhKH4HfcfyWgSgMkYQeZFyWeNVOwvrtYHrg','1oZMZqAO8nqLWyyJPgPoOQbqqA96AFpVdwYPTEnlciSU','1TUxm_2vEizvCKgh0UlG1bQyWHMN_nh9GOdBeNBvDtPA'];
         conf={spreadsheetId:ids[Number(name.slice(-2))-1],range:"'Ach D2C'!K3:CF130"};
-      } else if(!conf && /^nm_m\\d{2}$/.test(name)) {
+      } else if(!conf && /^nm_m\d{2}$/.test(name)) {
         const ids=['1iyet1OUTmF5LwFSp70JyFo5jNd9hQs-aJtgrzrV0qfc','1AfdMu7r1Ga7cHnK2uHyeNcUMsadSNYMmuj8VzFUNZTw','1w0bHbbe5EuszHdJgdW3j0lk2aKhobRitOLTXR0CIyV8','1lLMAijbmBWFia3mXmaHyHIRhZ-6Uj5TqPcScyLd5DoY','1wwmCTSGpnlHnoWdNBPTPZBZjT5hgDxOEyk8k0OeoPwk','16AFaINSDASBGBlNlxugGO2Ixei4xfkKpxyHtg5lXikE','1ajQ8jGJnPnfLTGin1hqb0jFQu8bGGvtyMC0VFQypqlM','1Z1qBzZqvBhKH4HfcfyWgSgMkYQeZFyWeNVOwvrtYHrg','1oZMZqAO8nqLWyyJPgPoOQbqqA96AFpVdwYPTEnlciSU','1TUxm_2vEizvCKgh0UlG1bQyWHMN_nh9GOdBeNBvDtPA'];
         conf={spreadsheetId:ids[Number(name.slice(-2))-1],range:"'Ach D2C'!A5:A130"};
       }

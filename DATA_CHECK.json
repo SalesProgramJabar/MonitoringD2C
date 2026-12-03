@@ -1,0 +1,58 @@
+{
+  "months": [
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "Mei",
+    "Jun",
+    "Jul",
+    "Agt",
+    "Sep",
+    "Okt",
+    "Nov"
+  ],
+  "sheets_used": [
+    "Ach Jabar",
+    "Ach D2C"
+  ],
+  "nov_kpi_rows": 17,
+  "nov_d2c_rows": 115,
+  "monthly_d2c_rows": {
+    "01": 128,
+    "02": 128,
+    "03": 128,
+    "04": 128,
+    "05": 128,
+    "06": 128,
+    "07": 128,
+    "08": 128,
+    "09": 128,
+    "10": 128
+  },
+  "files": [
+    "d2c_m01.json",
+    "d2c_m02.json",
+    "d2c_m03.json",
+    "d2c_m04.json",
+    "d2c_m05.json",
+    "d2c_m06.json",
+    "d2c_m07.json",
+    "d2c_m08.json",
+    "d2c_m09.json",
+    "d2c_m10.json",
+    "d2c_names_nov.json",
+    "d2c_nov.json",
+    "nm_m01.json",
+    "nm_m02.json",
+    "nm_m03.json",
+    "nm_m04.json",
+    "nm_m05.json",
+    "nm_m06.json",
+    "nm_m07.json",
+    "nm_m08.json",
+    "nm_m09.json",
+    "nm_m10.json",
+    "nov.json"
+  ]
+}
