@@ -713,7 +713,7 @@ dash.draw('trend-so2', (el) => {
   const x = d3.scaleBand().domain(rows.map((r) => r.label)).range([lw, W - 6]).paddingInner(0.26).paddingOuter(0.14);
   const bw = x.bandwidth(), cx = (r) => x(r.label) + bw / 2, fmt = bw >= 58 ? KX.fn : KX.fshort;
   const y = d3.scaleLinear().domain([0, d3.max(rows, (r) => Math.max(r.so, r.target_so)) * 1.1]).nice(4).range([Hc, top]);
-  const svg = d3.select(el).append('svg').attr('class', 'st-svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', 'SO per bulan dibanding Target SO, ' + KX.scopeName());
+  const svg = d3.select(el).append('svg').attr('class', 'st-svg').attr('width', '100%').attr('height', H).attr('viewBox', `0 0 ${W} ${H}`).attr('preserveAspectRatio', 'none').style('height', H + 'px').attr('role', 'img').attr('aria-label', 'SO per bulan dibanding Target SO, ' + KX.scopeName());
   const df = svg.append('defs'); const uid = 'st' + Math.random().toString(36).slice(2, 7);
   const grad = (id, a, b) => { const g = df.append('linearGradient').attr('id', uid + id).attr('x1', 0).attr('x2', 0).attr('y1', 0).attr('y2', 1); g.append('stop').attr('offset', 0).attr('stop-color', a); g.append('stop').attr('offset', 1).attr('stop-color', b); };
   grad('n', '#3a4f86', '#1c2741'); grad('g', '#3cb371', '#1f8a3b'); grad('o', '#f0bf4c', '#c98f1d');

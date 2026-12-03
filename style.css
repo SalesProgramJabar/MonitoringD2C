@@ -178,7 +178,8 @@ body { margin: 0; background: #f3f5f8; color: #172033; font-family: Inter, Arial
 .st-t.wn { border-left-color: var(--color-warn); } .st-t.wn b { color: var(--color-warn); }
 .st-t.dn { border-left-color: var(--color-bad); } .st-t.dn b { color: var(--color-bad); }
 .st-t.gold { border-left-color: #d4a52a; } .st-t.gold b { color: #a77800; }
-.st-svg { display: block; overflow: visible; }
+.st-svg { display: block; width: 100%; height: auto; min-width: 0; overflow: visible; }
+.kx-chart[data-draw="trend-so2"] { width: 100%; min-width: 0; overflow: hidden; }
 .st-grid { stroke: var(--color-border-line); stroke-dasharray: 3 4; }
 .st-ax { stroke: var(--color-fg-muted); stroke-width: 1.2; }
 .st-yl { font-size: 10.5px; fill: var(--color-fg-muted); font-variant-numeric: tabular-nums; }
