@@ -61,6 +61,13 @@ dash.loader('d2c_names', {
   }
 });
 
+// ---------- Bulan berjalan (ganti saat file bulan baru masuk) ----------
+const KX_CFG = window.KX_CONFIG || {};
+const KX_YEAR = KX_CFG.year || 2026;
+const KX_CUR = KX_CFG.cur || 12;
+const KX_MON = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const KX_MON_LONG = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
 // ---------- Data: calculations ----------
 dash.calc('kpi_nov', {
   title: 'KPI November per wilayah dan layanan',
@@ -91,7 +98,11 @@ dash.calc('kpi_nov', {
         postpaid_pct: r1(post), orbit_pct: r1(orb), so_per_d2c: r.d2c ? Math.round(r.so / r.d2c) : null,
         pts_ns: r1(r.ns_score_pct * 0.5), pts_recharge: r1(Math.min(rech || 0, 120) * 0.2), pts_renewal: r1((ren || 0) * 0.2),
         pts_postpaid: r1(Math.min(post || 0, 120) * 0.05), pts_orbit: r1(Math.min(orb || 0, 120) * 0.05),
-        total_score: r.total_score
+        total_sheet: r.total_score,
+        total_score: (() => {
+          const tcalc = (r.ns_score_pct || 0) * 0.5 + Math.min(rech || 0, 120) * 0.2 + (ren || 0) * 0.2 + Math.min(post || 0, 120) * 0.05 + Math.min(orb || 0, 120) * 0.05;
+          return (r.total_score != null && Math.abs(r.total_score - tcalc) <= 1) ? r.total_score : r1(tcalc);
+        })()
       };
     });
     for (const lv of ['cluster', 'branch']) {
@@ -133,22 +144,22 @@ dash.calc('d2c_kpi', {
 
 dash.calc('trend_all', {
   title: 'SO, Target SO dan Total Score per bulan',
-  description: 'Januari-Oktober dari file riwayat, November dari sheet berjalan. Satu baris per wilayah per bulan.',
-  inputs: ['history', 'nov'],
+  description: 'Bulan sebelumnya dari file riwayat, bulan berjalan dari sheet berjalan (Total Score dikoreksi bila rollup sheet tidak memakai batas 120%). Satu baris per wilayah per bulan.',
+  inputs: ['history', 'kpi_nov'],
   fn: (history, nov) => {
-    const names = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov'];
-    const rows = history.map((r) => ({key: r.key, level: r.level, name: r.name, month: Number(r.month), so: Number(r.so), target_so: Number(r.target_so), total_score: Number(r.total_score), partial: false}));
-    nov.forEach((r) => rows.push({key: r.key, level: r.level, name: r.name, month: 11, so: r.so, target_so: r.target_so, total_score: r.total_score, partial: true}));
+    const names = KX_MON;
+    const rows = history.filter((r) => Number(r.month) < KX_CUR).map((r) => ({key: r.key, level: r.level, name: r.name, month: Number(r.month), so: Number(r.so), target_so: Number(r.target_so), total_score: Number(r.total_score), partial: false}));
+    nov.forEach((r) => rows.push({key: r.key, level: r.level, name: r.name, month: KX_CUR, so: r.so, target_so: r.target_so, total_score: r.total_score, partial: true}));
     return rows.sort((a, b) => a.month - b.month).map((r) => ({...r, id: r.key + '|' + r.month, label: names[r.month - 1]}));
   }
 });
 
 dash.calc('mom_all', {
-  title: 'Perubahan November vs Oktober per wilayah',
-  description: 'Selisih Total Score (poin) dan perubahan SO (%) dari Oktober ke November. November belum genap sebulan.',
-  inputs: ['history', 'nov'],
+  title: 'Perubahan bulan berjalan vs bulan sebelumnya per wilayah',
+  description: 'Selisih Total Score (poin) dan perubahan SO (%) dari bulan sebelumnya ke bulan berjalan. Bulan berjalan belum genap sebulan.',
+  inputs: ['history', 'kpi_nov'],
   fn: (history, nov) => nov.map((n) => {
-    const o = history.find((r) => Number(r.month) === 10 && r.key === n.key);
+    const o = history.find((r) => Number(r.month) === KX_CUR - 1 && r.key === n.key);
     if (!o) return {key: n.key, score_oct: null, score_change: null, so_oct: null, so_change_pct: null};
     const so = Number(o.so), sc = Number(o.total_score);
     return {key: n.key, score_oct: sc, score_change: Math.round((n.total_score - sc) * 10) / 10, so_oct: so, so_change_pct: so ? Math.round((n.so / so - 1) * 1000) / 10 : null};
@@ -187,7 +198,16 @@ const KX = window.KX = (() => {
     };
   };
   const pick = (r) => { if (r.level === 'region') dash.setParams({branch: null, cluster: null}); else if (r.level === 'branch') dash.setParams({branch: r.name, cluster: null}); else dash.setParams({branch: r.branch, cluster: r.name}); };
-  const pill = (v) => { const s = document.createElement('span'); s.className = 'kx-pill ' + st(v); s.textContent = fp(v); return s; };
+  const pill = (v) => {
+    const s = document.createElement('span'); s.className = 'kx-pill kx-grad'; s.textContent = fp(v);
+    if (v == null || !Number.isFinite(v)) { s.classList.add('nd'); return s; }
+    // Gradasi: merah pekat di 0% -> merah muda mendekati 50%; hijau muda di 50% -> hijau pekat di 100% ke atas
+    const red = v < 50; const t = red ? (50 - Math.max(v, 0)) / 50 : Math.min(v - 50, 50) / 50;
+    const pctMix = Math.round(16 + t * 72);
+    s.style.backgroundColor = `color-mix(in srgb, ${red ? '#c62828' : '#1f8a3b'} ${pctMix}%, #ffffff)`;
+    s.style.color = pctMix >= 52 ? '#ffffff' : (red ? '#9f1d1d' : '#17652c');
+    return s;
+  };
   const empty = (el, d, what) => { el.replaceChildren(mk('div', d.status === 'error' ? what + ' gagal dimuat.' : 'Memuat…', null, null, null, 'kx-empty')); };
   return {SV, tc, fn, fp, frp, fshort, st, params, svc, scopeKey, scopeName, kpi, row, clusters, mk, tip, pick, pill, empty};
 })();
@@ -507,14 +527,12 @@ dash.draw('trend-so', (el) => {
   g.append('line').attr('x1', (r) => x(r.label) - 3).attr('x2', (r) => x(r.label) + bw + 3).attr('y1', (r) => y(r.target_so)).attr('y2', (r) => y(r.target_so))
     .style('stroke', '#c4161c').attr('stroke-width', 2.5).attr('data-source', 'trend_all').attr('data-field', 'target_so').attr('data-where', (r) => 'id=' + r.id);
   if (bw > 24) {
-    // labels on chart: target above its line (red), SO above bar or inside bar when too close
     const near = (r) => Math.abs(y(r.so) - y(r.target_so)) < 16;
     g.append('text').attr('class', 'kx-vl tg-l').attr('text-anchor', 'middle').attr('x', cx)
       .attr('y', (r) => (r.target_so >= r.so || !near(r) ? y(r.target_so) : y(r.so) - 14) - 5).text((r) => KX.fshort(r.target_so));
     g.append('text').attr('class', (r) => 'kx-vl so-l' + (near(r) && r.target_so >= r.so && y(0) - y(r.so) > 22 ? ' in' : '')).attr('text-anchor', 'middle').attr('x', cx)
       .attr('y', (r) => near(r) ? (r.target_so >= r.so ? (y(0) - y(r.so) > 22 ? y(r.so) + 15 : y(r.target_so) - 19) : y(r.so) - 5) : y(r.so) - 5).text((r) => KX.fshort(r.so));
   }
-  // data rows under the axis
   const lines = [['Bulan', (r) => r.label, 'kx-ax'], ['SO', (r) => fmt(r.so), 'dt-v'], ['Target', (r) => fmt(r.target_so), 'dt-t'], ['Ach', (r) => KX.fp(r.target_so ? r.so / r.target_so * 100 : null), 'dt-a']];
   lines.forEach(([lab, f, cls], i) => {
     const yy = Hc + 16 + i * rowH;
@@ -551,11 +569,10 @@ dash.draw('heat', (el) => {
   list.forEach((o) => {
     const tr = el.insertRow(); if (p.cluster && o.k === 'C-' + p.cluster) tr.className = 'sel';
     tr.insertCell().textContent = KX.tc(o.name);
-    for (let m = 0; m < 11; m++) { const td = tr.insertCell(); const v = o.v.at(m); td.textContent = v == null ? '—' : d3.format('.0f')(v); if (v != null) td.style.backgroundColor = `color-mix(in srgb, ${v >= 100 ? 'var(--color-ok)' : v >= 70 ? 'var(--color-warn)' : 'var(--color-bad)'} ${Math.round(12 + Math.min(Math.abs(v - 70), 80) / 80 * 28)}%, transparent)`; }
+    for (let m = 0; m < KX_CUR; m++) { const td = tr.insertCell(); const v = o.v.at(m); td.textContent = v == null ? '—' : d3.format('.0f')(v); if (v != null) td.style.backgroundColor = `color-mix(in srgb, ${v >= 100 ? 'var(--color-ok)' : v >= 70 ? 'var(--color-warn)' : 'var(--color-bad)'} ${Math.round(12 + Math.min(Math.abs(v - 70), 80) / 80 * 28)}%, transparent)`; }
     tr.insertCell().textContent = d3.format('.1f')(o.med);
   });
 });
-
 
 // ---------- Summary slide (TREC style) ----------
 const sxEl = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -579,7 +596,7 @@ dash.draw('summary', (el) => {
   // head
   const head = sxEl('div', 'sx-head'); const hl = sxEl('div');
   hl.append(sxEl('div', 'sx-eb', 'MOBILE GTM JABAR · KPI D2C'), sxEl('h2', 'sx-title', 'Summary Performansi D2C · ' + KX.scopeName()));
-  const per = sxEl('div', 'sx-per'); per.append(sxEl('b', null, 'November 2026'), sxEl('span', null, 'Update ' + (upd ? upd.update : '—') + ' · bulan berjalan'));
+  const per = sxEl('div', 'sx-per'); per.append(sxEl('b', null, KX_MON_LONG[KX_CUR - 1] + ' ' + KX_YEAR + ''), sxEl('span', null, 'Update ' + (upd ? upd.update : '—') + ' · bulan berjalan'));
   head.append(hl, per); st.append(head);
   // hero band
   const hero = sxEl('div', 'sx-hero'); const id = sxEl('div', 'sx-id');
@@ -589,7 +606,7 @@ dash.draw('summary', (el) => {
   const blk = (k, v, field, chips) => { const b = sxEl('div', 'sx-blk'); b.append(sxEl('div', 'k', k)); const row = sxEl('div', 'r'); row.append(KX.mk('div', v, 'kpi_nov', field, w, 'v')); b.append(row); const cs = sxEl('div', 'sx-chips'); chips.forEach((c) => cs.append(c)); b.append(cs); return b; };
   const sc = mo && mo.score_change != null ? mo.score_change : null;
   hero.append(
-    blk('TOTAL SCORE', KX.fp(r.total_score), 'total_score', [sxChip('vs Okt', sc == null ? '—' : (sc > 0 ? '+' : '') + d3.format('.1f')(sc), sc == null ? 'nt' : sc >= 0 ? 'up' : 'dn', 'mom_all', 'score_change', w), sxChip('Rank', r.rank_score ? r.rank_score + '/' + (r.level === 'cluster' ? 8 : 4) : 'Region', 'nt'), sxChip('Status', sxStatus(r.total_score), sxTone(r.total_score))]),
+    blk('TOTAL SCORE', KX.fp(r.total_score), 'total_score', [sxChip('vs ' + KX_MON[KX_CUR - 2], sc == null ? '—' : (sc > 0 ? '+' : '') + d3.format('.1f')(sc), sc == null ? 'nt' : sc >= 0 ? 'up' : 'dn', 'mom_all', 'score_change', w), sxChip('Rank', r.rank_score ? r.rank_score + '/' + (r.level === 'cluster' ? 8 : 4) : 'Region', 'nt'), sxChip('Status', sxStatus(r.total_score), sxTone(r.total_score))]),
     blk('NEW SALES · SO VS TARGET', KX.fp(r.so_vs_target), 'so_vs_target', [sxChip('SO', KX.fn(r.so), 'nt', 'kpi_nov', 'so', w), sxChip('Target', KX.fn(r.target_so), 'nt', 'kpi_nov', 'target_so', w), sxChip('Gap', KX.fn(r.gap_so), r.gap_so >= 0 ? 'up' : 'dn', 'kpi_nov', 'gap_so', w)]),
     blk('RECHARGE · RENEWAL', KX.fp(r.recharge_pct), 'recharge_pct', [sxChip('Recharge', sxRp(r.recharge), 'nt'), sxChip('Renewal', KX.fp(r.renewal_pct), sxTone(r.renewal_pct), 'kpi_nov', 'renewal_pct', w), sxChip('Unit', KX.fn(r.renewal) + '/' + KX.fn(r.target_renewal), 'nt')])
   );
@@ -647,7 +664,7 @@ dash.draw('summary', (el) => {
     box('RISIKO', worst[0] + ' ' + KX.fp(r[worst[1]]), `Layanan terlemah. ${low} dari ${pool.length} D2C aktif memiliki score di bawah 30%.`)
   );
   st.append(ins);
-  st.append(sxEl('div', 'sx-foot', 'Sumber: KPI D2C Performansi Jabar Nov 2026 (Google Sheets: Ach Jabar, Ach D2C). Status: hijau ≥100%, kuning 70–99%, merah <70%. Klik baris tabel untuk memfilter dashboard.'));
+  st.append(sxEl('div', 'sx-foot', 'Sumber: KPI D2C Performansi Jabar ' + KX_MON[KX_CUR - 1] + ' ' + KX_YEAR + ' (Google Sheets: Ach Jabar, Ach D2C). Status: hijau ≥100%, kuning 70–99%, merah <70%. Total Score branch/Jabar dihitung ulang dengan batas Recharge 120% bila sheet tidak menerapkannya. Klik baris tabel untuk memfilter dashboard.'));
   sxScale(el, st);
 });
 
@@ -668,7 +685,7 @@ dash.draw('tb-page', (el) => {
   const d = KX.kpi(); const cl = KX.clusters(); const s = KX.svc(); const p = KX.params();
   if (!cl.length) { KX.empty(el, d, 'Data cluster'); return; }
   el.replaceChildren();
-  const top = sxEl('div', 'tb-top'); const tt = sxEl('div'); tt.append(sxEl('h2', null, 'Top 3 & Bottom 3 Cluster · ' + s.label), sxEl('div', 'tb-sub', p.branch ? `Ranking ${cl.length} cluster di Branch ${KX.tc(p.branch)}, November 2026.` : `Ranking ${cl.length} cluster Jabar, November 2026. Pilih layanan:`));
+  const top = sxEl('div', 'tb-top'); const tt = sxEl('div'); tt.append(sxEl('h2', null, 'Top 3 & Bottom 3 Cluster · ' + s.label), sxEl('div', 'tb-sub', p.branch ? `Ranking ${cl.length} cluster di Branch ${KX.tc(p.branch)}, ${KX_MON_LONG[KX_CUR - 1]} ${KX_YEAR}.` : `Ranking ${cl.length} cluster Jabar, ${KX_MON_LONG[KX_CUR - 1]} ${KX_YEAR}. Pilih layanan:`));
   top.append(tt); tbSeg(top); el.append(top);
   const sorted = cl.filter((c) => c[s.f] != null).sort((a, b) => b[s.f] - a[s.f]); const n = Math.min(3, sorted.length);
   const grid = sxEl('div', 'tb-grid');
@@ -713,14 +730,13 @@ dash.draw('d2c-tiles', (el) => {
   if (zero) { const co = sxEl('p', 'tb-call'); co.append(sxEl('b', null, zero + ' dari ' + pool.length + ' D2C'), ` belum ada realisasi ${s.label}. Bila nilainya sama, D2C dengan SO lebih kecil ditaruh lebih bawah.`); el.append(co); }
 });
 
-// ---------- SO vs Target SO per bulan (v2 layout) ----------
+// ---------- SO vs Target per bulan (v2 layout) ----------
 dash.draw('trend-so2', (el) => {
   const rows = kxTrend(); el.replaceChildren();
   if (!rows || !rows.length) { KX.empty(el, dash.data('trend_all'), 'Data tren'); return; }
   rows.sort((a, b) => a.month - b.month);
   const ach = (r) => r.target_so ? r.so / r.target_so * 100 : null;
   const tone = (v) => v == null ? 'nt' : v >= 100 ? 'up' : v >= 70 ? 'wn' : 'dn';
-  // KPI strip
   const ys = d3.sum(rows, (r) => r.so || 0), yt = d3.sum(rows, (r) => r.target_so || 0), ya = yt ? ys / yt * 100 : null;
   const hit = rows.filter((r) => (ach(r) || 0) >= 100); const best = rows.slice().sort((a, b) => (ach(b) || 0) - (ach(a) || 0))[0];
   const kp = sxEl('div', 'st-k');
@@ -730,7 +746,6 @@ dash.draw('trend-so2', (el) => {
   tile(hit.length ? 'up' : 'dn', 'Bulan capai target', hit.length + ' dari ' + rows.length, hit.length ? hit.map((r) => r.label).join(', ') : 'belum ada');
   tile('gold', 'Ach tertinggi', best ? best.label + ' · ' + KX.fp(ach(best)) : '—', best ? 'SO ' + KX.fn(best.so) + ' vs ' + KX.fn(best.target_so) : '');
   el.append(kp);
-  // chart
   const W = el.clientWidth || 600, lw = 56, top = 34, Hc = 290, rowH = 26, H = Hc + 22 + rowH * 3 + 6;
   const x = d3.scaleBand().domain(rows.map((r) => r.label)).range([lw, W - 6]).paddingInner(0.26).paddingOuter(0.14);
   const bw = x.bandwidth(), cx = (r) => x(r.label) + bw / 2, fmt = bw >= 58 ? KX.fn : KX.fshort;
@@ -742,21 +757,16 @@ dash.draw('trend-so2', (el) => {
   const pat = df.append('pattern').attr('id', uid + 'p').attr('width', 7).attr('height', 7).attr('patternUnits', 'userSpaceOnUse').attr('patternTransform', 'rotate(45)');
   pat.append('rect').attr('width', 3).attr('height', 7).attr('fill', 'rgba(255,255,255,.22)');
   const tp = KX.tip(el);
-  // grid
   y.ticks(4).forEach((t) => { svg.append('line').attr('class', 'st-grid').attr('x1', lw).attr('x2', W - 6).attr('y1', y(t)).attr('y2', y(t)); svg.append('text').attr('class', 'st-yl').attr('x', lw - 8).attr('y', y(t) + 4).attr('text-anchor', 'end').text(KX.fshort(t)); });
-  // hover columns
   const col = svg.append('g').selectAll('rect').data(rows).join('rect').attr('class', 'st-col').attr('x', (r) => x(r.label) - bw * 0.13).attr('width', bw * 1.26).attr('y', top - 20).attr('height', Hc - top + 20 + 22 + rowH * 3).attr('rx', 6);
   const tipT = (r) => `${r.label}${r.partial ? ' (berjalan)' : ''}: SO ${KX.fn(r.so)} vs target ${KX.fn(r.target_so)} · Ach ${KX.fp(ach(r))} · Gap ${KX.fn(r.so - r.target_so)}`;
-  // gap band (target above SO)
   svg.append('g').selectAll('rect').data(rows.filter((r) => r.target_so > r.so)).join('rect').attr('class', 'st-gap')
     .attr('x', (r) => x(r.label)).attr('width', bw).attr('y', (r) => y(r.target_so)).attr('height', (r) => y(r.so) - y(r.target_so)).attr('rx', 4);
-  // bars
   const fill = (r) => `url(#${uid}${r.partial ? 'o' : (ach(r) || 0) >= 100 ? 'g' : 'n'})`;
   const bars = svg.append('g');
   bars.selectAll('rect.b').data(rows).join('rect').attr('class', 'b').attr('x', (r) => x(r.label)).attr('width', bw).attr('y', (r) => y(r.so)).attr('height', (r) => Math.max(0, y(0) - y(r.so))).attr('rx', 5).attr('fill', fill)
     .attr('data-source', 'trend_all').attr('data-field', 'so').attr('data-where', (r) => 'id=' + r.id);
   bars.selectAll('rect.pp').data(rows.filter((r) => r.partial)).join('rect').attr('class', 'pp').attr('x', (r) => x(r.label)).attr('width', bw).attr('y', (r) => y(r.so)).attr('height', (r) => Math.max(0, y(0) - y(r.so))).attr('rx', 5).attr('fill', `url(#${uid}p)`).style('pointer-events', 'none');
-  // target line + dots
   const ln = d3.line().x(cx).y((r) => y(r.target_so)).curve(d3.curveMonotoneX);
   svg.append('path').attr('class', 'st-tl').attr('d', ln(rows));
   svg.append('g').selectAll('circle').data(rows).join('circle').attr('class', 'st-td').attr('cx', cx).attr('cy', (r) => y(r.target_so)).attr('r', 4.5)
@@ -770,7 +780,6 @@ dash.draw('trend-so2', (el) => {
       .attr('y', (r) => near(r) ? y(r.target_so) + 17 : (r.target_so > r.so && !inside(r) && y(r.so) - y(r.target_so) < 22 ? y(r.so) - 24 : y(r.target_so) - 10)).text((r) => KX.fshort(r.target_so));
   }
   svg.append('line').attr('class', 'st-ax').attr('x1', lw).attr('x2', W - 6).attr('y1', Hc).attr('y2', Hc);
-  // data strip
   const r0 = Hc + 22;
   svg.append('text').attr('class', 'st-ml').attr('x', 0).attr('y', Hc + 15).text('BULAN');
   svg.append('g').selectAll('text').data(rows).join('text').attr('class', 'st-mo').attr('text-anchor', 'middle').attr('x', cx).attr('y', Hc + 15).text((r) => r.label);
@@ -810,16 +819,14 @@ dash.draw('trend-score2', (el) => {
   const x = d3.scalePoint().domain(rows.map((r) => r.label)).range([lw + 18, W - 22]);
   const ymax = Math.max(120, d3.max(vals) * 1.12);
   const y = d3.scaleLinear().domain([0, ymax]).range([Hc, top]);
-  const svg = d3.select(el).append('svg').attr('class', 'st-svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', 'Total Score per bulan, ' + KX.scopeName());
+  const svg = d3.select(el).append('svg').attr('class', 'st-svg').attr('width', '100%').attr('height', H).attr('viewBox', `0 0 ${W} ${H}`).attr('preserveAspectRatio', 'none').style('height', H + 'px').attr('role', 'img').attr('aria-label', 'Total Score per bulan, ' + KX.scopeName());
   const df = svg.append('defs'); const uid = 'sc' + Math.random().toString(36).slice(2, 7);
   const ag = df.append('linearGradient').attr('id', uid + 'a').attr('x1', 0).attr('x2', 0).attr('y1', 0).attr('y2', 1);
   ag.append('stop').attr('offset', 0).attr('stop-color', '#3a4f86').attr('stop-opacity', 0.45); ag.append('stop').attr('offset', 1).attr('stop-color', '#3a4f86').attr('stop-opacity', 0.02);
-  // stroke gradient by zone (userSpaceOnUse on y)
   const lg = df.append('linearGradient').attr('id', uid + 'l').attr('gradientUnits', 'userSpaceOnUse').attr('x1', 0).attr('x2', 0).attr('y1', y(ymax)).attr('y2', y(0));
   const stop = (val, c) => lg.append('stop').attr('offset', 1 - val / ymax).attr('stop-color', c);
   stop(ymax, '#1f8a3b'); stop(100, '#1f8a3b'); stop(100, '#c98f1d'); stop(70, '#c98f1d'); stop(70, '#c62828'); stop(0, '#c62828');
   const tp = KX.tip(el);
-  // zone bands
   [[100, ymax, 'zg'], [70, 100, 'zw'], [0, 70, 'zr']].forEach(([a, b, c]) => svg.append('rect').attr('class', 'sz ' + c).attr('x', lw).attr('width', W - lw).attr('y', y(b)).attr('height', y(a) - y(b)));
   svg.append('text').attr('class', 'sz-t zg').attr('x', lw + 8).attr('y', y(ymax) + 14).text('ZONA ON TRACK ≥100%');
   [0, 50, 100, 150, 200, 250, 300, 350, 400].filter((t) => t <= ymax).forEach((t) => svg.append('text').attr('class', 'st-yl').attr('x', lw - 6).attr('y', y(t) + 4).attr('text-anchor', 'end').text(t));
@@ -838,7 +845,6 @@ dash.draw('trend-score2', (el) => {
   g.filter((r) => r === pk).append('text').attr('class', 'sc-pk').attr('text-anchor', 'middle').attr('x', (r) => x(r.label)).attr('y', (r) => y(v(r)) - ph - 17).text('★ PUNCAK');
   svg.append('line').attr('class', 'st-ax').attr('x1', lw).attr('x2', W).attr('y1', Hc).attr('y2', Hc);
   svg.append('g').selectAll('text').data(rows).join('text').attr('class', 'st-mo').attr('text-anchor', 'middle').attr('x', (r) => x(r.label)).attr('y', Hc + 15).text((r) => r.label);
-  // MoM row
   const yy = Hc + 22;
   svg.append('rect').attr('class', 'st-row z').attr('x', 0).attr('y', yy).attr('width', W).attr('height', rowH).attr('rx', 4);
   svg.append('text').attr('class', 'st-ml').attr('x', 6).attr('y', yy + 17).text('Δ');
@@ -861,10 +867,14 @@ dash.calc('kpi_month', {
     const rows = history.map((h) => {
       const t = Number(h.target_so), so = Number(h.so), tr = Number(h.target_recharge), rc = Number(h.recharge), tn = Number(h.target_renewal), rn = Number(h.renewal);
       return {key: h.key, level: h.level, name: h.name, branch: br[h.key] || null, month: Number(h.month), partial: false,
-        d2c: Number(h.d2c) || null, target_so: t, so, so_pct: pct(so, t), recharge: rc, recharge_pct: pct(rc, tr), renewal: rn, renewal_pct: pct(rn, tn), total_score: h.total_score === '' ? null : Number(h.total_score)};
+        d2c: Number(h.d2c) || null, target_so: t, so, so_pct: pct(so, t), recharge: rc, recharge_pct: pct(rc, tr), renewal: rn, renewal_pct: pct(rn, tn),
+        postpaid: h.postpaid === '' || h.postpaid == null ? null : Number(h.postpaid), target_postpaid: h.target_postpaid ? Number(h.target_postpaid) : null,
+        postpaid_pct: (h.postpaid === '' || h.postpaid == null || !Number(h.target_postpaid)) ? null : pct(Number(h.postpaid), Number(h.target_postpaid)), postpaid_src: h.postpaid_src || '',
+        total_score: h.total_score === '' ? null : Number(h.total_score)};
     });
-    nov.forEach((n) => rows.push({key: n.key, level: n.level, name: n.name, branch: n.branch || null, month: 11, partial: true,
-      d2c: n.d2c, target_so: n.target_so, so: n.so, so_pct: n.so_vs_target, recharge: n.recharge, recharge_pct: n.recharge_pct, renewal: n.renewal, renewal_pct: n.renewal_pct, total_score: n.total_score}));
+    nov.forEach((n) => rows.push({key: n.key, level: n.level, name: n.name, branch: n.branch || null, month: KX_CUR, partial: true,
+      d2c: n.d2c, target_so: n.target_so, so: n.so, so_pct: n.so_vs_target, recharge: n.recharge, recharge_pct: n.recharge_pct, renewal: n.renewal, renewal_pct: n.renewal_pct,
+      postpaid: n.postpaid, target_postpaid: n.target_postpaid, postpaid_pct: n.postpaid_pct, postpaid_src: 'kpi', total_score: n.total_score}));
     const g = d3.group(rows, (r) => r.month + '|' + r.level);
     g.forEach((list) => { const s = list.slice().sort((a, b) => (b.total_score || 0) - (a.total_score || 0)); list.forEach((r) => { r.rank = r.level === 'region' ? null : s.indexOf(r) + 1; }); });
     const byKey = d3.group(rows, (r) => r.key);
@@ -885,14 +895,14 @@ dash.draw('kpi-month', (el) => {
     const rowsM = d.data.filter((r) => r.month === m);
     el.replaceChildren();
     const top = sxEl('div', 'tb-top'); const tt = sxEl('div');
-    tt.append(sxEl('h2', null, 'KPI D2C per bulan · ' + names[m - 1] + ' 2026' + (rowsM.some((r) => r.partial) ? ' (berjalan)' : '')),
+    tt.append(sxEl('h2', null, 'KPI D2C per bulan · ' + names[m - 1] + ' ' + KX_YEAR + '' + (rowsM.some((r) => r.partial) ? ' (berjalan)' : '')),
       sxEl('div', 'tb-sub', 'Pilih bulan untuk melihat capaian Jabar, branch dan cluster. Ikut filter Branch dan Cluster di atas.'));
     const seg = sxEl('div', 'tb-seg km-seg');
     months.forEach((mm) => { const b = sxEl('button', mm === m ? 'on' : '', names[mm - 1]); b.type = 'button'; b.setAttribute('aria-pressed', mm === m ? 'true' : 'false'); b.addEventListener('click', () => { kxMonthSel = mm; render(); }); seg.append(b); });
     top.append(tt, seg); el.append(top);
     const tb = sxEl('table', 'kx-table kx-matrix km-t'); tb.dataset.source = 'kpi_month'; tb.dataset.rowKey = 'id';
     const h = tb.createTHead().insertRow();
-    [['name', 'Wilayah'], ['d2c', 'D2C'], ['target_so', 'Target SO'], ['so', 'SO'], ['so_pct', 'Ach SO'], ['recharge_pct', 'Recharge'], ['renewal_pct', 'Renewal'], ['total_score', 'Total Score'], ['score_delta', 'Δ vs bln lalu'], ['rank', 'Rank']].forEach(([f, t]) => { const c = sxEl('th', null, t); c.dataset.field = f; h.append(c); });
+    [['name', 'Wilayah'], ['d2c', 'D2C'], ['target_so', 'Target SO'], ['so', 'SO'], ['so_pct', 'Ach SO'], ['recharge_pct', 'Recharge'], ['renewal_pct', 'Renewal'], ['postpaid', 'Postpaid (unit)'], ['postpaid_pct', 'Postpaid'], ['total_score', 'Total Score'], ['score_delta', 'Δ vs bln lalu'], ['rank', 'Rank']].forEach(([f, t]) => { const c = sxEl('th', null, t); c.dataset.field = f; h.append(c); });
     const body = tb.createTBody(); const nov = KX.kpi().data || [];
     order.forEach((k) => {
       const r = rowsM.find((x) => x.key === k); if (!r) return;
@@ -900,19 +910,21 @@ dash.draw('kpi-month', (el) => {
       tr.insertCell().textContent = r.level === 'region' ? 'JABAR' : (r.level === 'branch' ? 'Branch ' : '') + KX.tc(r.name);
       tr.insertCell().textContent = KX.fn(r.d2c); tr.insertCell().textContent = KX.fn(r.target_so);
       tr.insertCell().append(KX.mk('span', KX.fn(r.so), 'kpi_month', 'so', 'id=' + r.id));
-      ['so_pct', 'recharge_pct', 'renewal_pct', 'total_score'].forEach((f) => tr.insertCell().append(KX.pill(r[f])));
+      ['so_pct', 'recharge_pct', 'renewal_pct'].forEach((f) => tr.insertCell().append(KX.pill(r[f])));
+      const pu = tr.insertCell(); pu.textContent = r.postpaid == null ? '—' : KX.fn(r.postpaid) + ' / ' + KX.fn(r.target_postpaid) + (r.postpaid_src === 'halo' ? ' ᴴ' : ''); if (r.postpaid_src === 'halo') pu.title = 'Sumber: 202611 Reward Halo Direct Sales (DATABASE DS, SALES M, 30-11-2026)';
+      ['postpaid_pct', 'total_score'].forEach((f) => tr.insertCell().append(KX.pill(r[f])));
       const dc = tr.insertCell(); dc.textContent = r.score_delta == null ? '—' : (r.score_delta >= 0 ? '▲ +' : '▼ ') + d3.format('.1f')(r.score_delta); dc.className = r.score_delta == null ? '' : r.score_delta >= 0 ? 'km-up' : 'km-dn';
       tr.insertCell().textContent = r.rank ? String(r.rank) : '—';
       const nr = nov.find((x) => x.key === k); if (nr) tr.addEventListener('click', () => KX.pick(nr));
     });
     const w = sxEl('div', 'kx-tw'); w.append(tb); el.append(w);
-    el.append(sxEl('p', 'kx-note', 'Ach SO = SO ÷ Target SO. Recharge dan Renewal = realisasi ÷ target bulan itu. Total Score sesuai sheet bulan tersebut. Rank dihitung ulang dari Total Score dalam level yang sama (branch dengan branch, cluster dengan cluster). Ecosystem, Postpaid dan Orbit hanya tersedia untuk November karena tidak ada di file riwayat Jan–Okt.'));
+    el.append(sxEl('p', 'kx-note', 'Ach SO = SO ÷ Target SO. Recharge dan Renewal = realisasi ÷ target bulan itu. Total Score sesuai sheet bulan tersebut. Rank dihitung ulang dari Total Score dalam level yang sama (branch dengan branch, cluster dengan cluster). Postpaid = realisasi ÷ target Postpaid sheet KPI D2C. Postpaid November (ᴴ) diambil dari file 202611 Reward Halo Direct Sales (sheet DATABASE DS, SALES M per D2C, update 30-11-2026), bukan dari sheet KPI D2C (yang mencatat 11 untuk Jabar); Total Score November tetap angka sheet. Ecosystem dan Orbit hanya tersedia untuk bulan berjalan.'));
   };
   render();
 });
 
 // ---------- Achievement D2C per bulan (Jan–Okt dari file bulanan Linktree) ----------
-const KX_MONTH_FILES = ['1iyet1OUTmF5LwFSp70JyFo5jNd9hQs-aJtgrzrV0qfc', '1AfdMu7r1Ga7cHnK2uHyeNcUMsadSNYMmuj8VzFUNZTw', '1w0bHbbe5EuszHdJgdW3j0lk2aKhobRitOLTXR0CIyV8', '1lLMAijbmBWFia3mXmaHyHIRhZ-6Uj5TqPcScyLd5DoY', '1wwmCTSGpnlHnoWdNBPTPZBZjT5hgDxOEyk8k0OeoPwk', '16AFaINSDASBGBlNlxugGO2Ixei4xfkKpxyHtg5lXikE', '1ajQ8jGJnPnfLTGin1hqb0jFQu8bGGvtyMC0VFQypqlM', '1Z1qBzZqvBhKH4HfcfyWgSgMkYQeZFyWeNVOwvrtYHrg', '1oZMZqAO8nqLWyyJPgPoOQbqqA96AFpVdwYPTEnlciSU', '1TUxm_2vEizvCKgh0UlG1bQyWHMN_nh9GOdBeNBvDtPA'];
+const KX_MONTH_FILES = (window.KX_CONFIG && window.KX_CONFIG.files) || [];
 const KX_BRANCH_OF = {'NEW KOTA BANDUNG': 'BANDUNG', 'NEW CIANJUR': 'BANDUNG', 'CIREBON RAYA': 'CIREBON', 'SUBANG INDRAMAYU': 'CIREBON', 'BANDUNG': 'SOREANG', 'SUMEDANG MAJALENGKA': 'SOREANG', 'GARUT': 'TASIKMALAYA', 'NEW TASIKMALAYA': 'TASIKMALAYA'};
 const kxMm = (m) => (m < 10 ? '0' : '') + m;
 const kxParseD2cMonth = (v) => {
@@ -972,7 +984,7 @@ dash.calc('d2c_month', {
           total_score: r.total_score});
       });
     }
-    (args[args.length - 1] || []).forEach((r) => out.push({...r, month: 11, key: 'M11-' + r.key}));
+    (args[args.length - 1] || []).forEach((r) => out.push({...r, month: KX_CUR, key: 'M' + KX_CUR + '-' + r.key}));
     return out;
   }
 });
@@ -980,7 +992,7 @@ let kxAchMonth = null;
 dash.draw('d2c-ach-month', (el) => {
   const d = dash.data('d2c_month');
   if (d.status !== 'ok' || !d.data) { KX.empty(el, d, 'Data Achievement D2C bulanan'); return; }
-  const names = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November'];
+  const names = KX_MON_LONG;
   const months = [...new Set(d.data.map((r) => r.month))].sort((a, b) => a - b);
   if (kxAchMonth == null || !months.includes(kxAchMonth)) kxAchMonth = months[months.length - 1];
   const render = () => {
@@ -989,7 +1001,7 @@ dash.draw('d2c-ach-month', (el) => {
     const pool = inScope.filter((x) => x.active);
     el.replaceChildren();
     const top = sxEl('div', 'tb-top'); const tt = sxEl('div');
-    tt.append(sxEl('h2', null, 'Achievement per D2C · ' + names[m - 1] + ' 2026' + (m === 11 ? ' (berjalan)' : '')), sxEl('div', 'tb-sub', 'Pilih bulan. Diurutkan menurut Total Score, ikut filter Branch dan Cluster di atas.'));
+    tt.append(sxEl('h2', null, 'Achievement per D2C · ' + names[m - 1] + ' ' + KX_YEAR + '' + (m === KX_CUR ? ' (berjalan)' : '')), sxEl('div', 'tb-sub', 'Pilih bulan. Diurutkan menurut Total Score, ikut filter Branch dan Cluster di atas.'));
     const seg = sxEl('div', 'tb-seg km-seg');
     months.forEach((mm) => { const b = sxEl('button', mm === m ? 'on' : '', names[mm - 1].slice(0, 3)); b.type = 'button'; b.setAttribute('aria-pressed', mm === m ? 'true' : 'false'); b.addEventListener('click', () => { kxAchMonth = mm; render(); }); seg.append(b); });
     top.append(tt, seg); el.append(top);
@@ -1036,7 +1048,7 @@ dash.draw('so-cluster', (el) => {
   const tb = sxEl('table', 'kx-table sc-t'); tb.dataset.source = 'trend_all';
   const th = tb.createTHead();
   const g = th.insertRow(); g.className = 'sc-g';
-  [['', 1], ['November 2026 (berjalan)', 5], ['Kumulatif Jan–Nov', 3]].forEach(([t, n]) => { const c = sxEl('th', null, t); c.colSpan = n; g.append(c); });
+  [['', 1], [KX_MON_LONG[KX_CUR - 1] + ' ' + KX_YEAR + ' (berjalan)', 5], ['Kumulatif Jan–' + KX_MON[KX_CUR - 1], 3]].forEach(([t, n]) => { const c = sxEl('th', null, t); c.colSpan = n; g.append(c); });
   const h = th.insertRow();
   ['Cluster', 'SO vs Target', 'Target SO', 'SO', 'Gap', 'Ach', 'Target SO', 'SO', 'Ach'].forEach((t) => h.append(sxEl('th', null, t)));
   const body = tb.createTBody(); const tot = {so: 0, t: 0, yso: 0, yt: 0};

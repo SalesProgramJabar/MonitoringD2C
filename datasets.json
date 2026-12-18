@@ -9,7 +9,7 @@
     "json": "data/d2c_names_nov.json"
   },
   "history": {
-    "file": "history_jan_oct.csv"
+    "file": "history.csv"
   },
   "d2c_m01": {
     "json": "data/d2c_m01.json"
@@ -70,5 +70,11 @@
   },
   "nm_m10": {
     "json": "data/nm_m10.json"
+  },
+  "d2c_m11": {
+    "json": "data/d2c_m11.json"
+  },
+  "nm_m11": {
+    "json": "data/nm_m11.json"
   }
 }
