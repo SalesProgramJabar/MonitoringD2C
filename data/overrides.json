@@ -1,0 +1,59 @@
+{
+  "_catatan": "Penimpaan manual untuk riwayat. Postpaid November dari file 202611 Reward Halo Direct Sales (DATABASE DS, SALES M, 30-11-2026). Hapus blok ini kalau angka KPI sheet yang dipakai.",
+  "history": {
+    "11": {
+      "C-NEW CIANJUR": {
+        "postpaid": 4,
+        "postpaid_src": "halo"
+      },
+      "C-NEW KOTA BANDUNG": {
+        "postpaid": 13,
+        "postpaid_src": "halo"
+      },
+      "C-CIREBON RAYA": {
+        "postpaid": 46,
+        "postpaid_src": "halo"
+      },
+      "C-SUBANG INDRAMAYU": {
+        "postpaid": 5,
+        "postpaid_src": "halo"
+      },
+      "C-BANDUNG": {
+        "postpaid": 7,
+        "postpaid_src": "halo"
+      },
+      "C-SUMEDANG MAJALENGKA": {
+        "postpaid": 9,
+        "postpaid_src": "halo"
+      },
+      "C-GARUT": {
+        "postpaid": 1,
+        "postpaid_src": "halo"
+      },
+      "C-NEW TASIKMALAYA": {
+        "postpaid": 3,
+        "postpaid_src": "halo"
+      },
+      "B-BANDUNG": {
+        "postpaid": 17,
+        "postpaid_src": "halo"
+      },
+      "B-CIREBON": {
+        "postpaid": 51,
+        "postpaid_src": "halo"
+      },
+      "B-SOREANG": {
+        "postpaid": 16,
+        "postpaid_src": "halo"
+      },
+      "B-TASIKMALAYA": {
+        "postpaid": 4,
+        "postpaid_src": "halo"
+      },
+      "R-JABAR": {
+        "postpaid": 88,
+        "postpaid_src": "halo"
+      }
+    }
+  }
+}
